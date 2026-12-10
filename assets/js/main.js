@@ -468,8 +468,8 @@
     const numEl = $('.focus-game__num');
     const pips = $$('.focus-game__pips li');
 
-    const ROLL = 1000; // ms per roll; keep in step with --roll in the CSS
-    const PAUSE = 1500; // ms the cube rests between rolls
+    const ROLL = 1500; // ms per roll; keep in step with --roll in the CSS
+    const PAUSE = 2300; // ms the cube rests between rolls
     game.style.setProperty('--roll', `${ROLL}ms`);
 
     // Outward direction of each face before any roll (x right, y towards the
@@ -504,7 +504,7 @@
     const shade = () => {
       faces.forEach((face, i) => {
         const lit = Math.max(0, dot(normalOf(i), LIGHT));
-        face.style.setProperty('--shade', ((1 - lit) * 0.2).toFixed(3));
+        face.style.setProperty('--shade', ((1 - lit) * 0.3).toFixed(3));
       });
     };
 

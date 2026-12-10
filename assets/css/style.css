@@ -1313,7 +1313,7 @@ figcaption {
 /* Home: the focus areas on a cube that tumbles across a payoff matrix, with
    the area facing the reader named beside it */
 .focus-game {
-  --s: clamp(4.25rem, 16vw, 6.5rem);
+  --s: clamp(4.5rem, 17vw, 6.75rem);
   display: grid;
   gap: 0.5rem;
 }
@@ -1465,15 +1465,15 @@ figcaption {
   height: var(--s);
   transform: translate3d(calc(var(--col) * 100%), calc(var(--row) * 100%), 0);
   transform-style: preserve-3d;
-  transition: transform var(--roll, 1s) cubic-bezier(0.55, 0.05, 0.35, 1);
+  transition: transform var(--roll, 1.5s) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .game__shadow {
   position: absolute;
   inset: 6%;
   border-radius: 14%;
-  background: rgba(22, 27, 34, 0.32);
-  filter: blur(calc(var(--s) * 0.09));
+  background: rgba(10, 14, 20, 0.42);
+  filter: blur(calc(var(--s) * 0.1));
   transform: translateZ(1px);
 }
 
@@ -1486,7 +1486,7 @@ figcaption {
 
 .game__cube {
   transform: translateZ(calc(var(--s) / 2));
-  transition: transform var(--roll, 1s) cubic-bezier(0.55, 0.05, 0.35, 1);
+  transition: transform var(--roll, 1.5s) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .game__face {
@@ -1496,17 +1496,21 @@ figcaption {
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  gap: 0.55em;
-  padding: 13%;
+  gap: 0.6em;
+  padding: 11% 12%;
   overflow: hidden;
-  border: 1px solid rgba(163, 65, 42, 0.32);
-  border-radius: calc(var(--s) * 0.05);
-  background: linear-gradient(150deg, #fffefb 0%, #f7f1e7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: calc(var(--s) * 0.07);
+  background:
+    radial-gradient(120% 90% at 18% 12%, rgba(255, 255, 255, 0.1), transparent 60%),
+    linear-gradient(155deg, #26354a 0%, #1a2433 55%, #141b26 100%);
   box-shadow:
-    inset 0 0 0 calc(var(--s) * 0.03) rgba(255, 255, 255, 0.7),
-    inset 0 0 calc(var(--s) * 0.22) rgba(163, 65, 42, 0.09);
-  font-size: calc(var(--s) * 0.122);
-  color: var(--ink);
+    inset 0 0 0 calc(var(--s) * 0.028) rgba(255, 255, 255, 0.05),
+    inset 0 calc(var(--s) * -0.06) calc(var(--s) * 0.18) rgba(0, 0, 0, 0.25);
+  font-size: calc(var(--s) * 0.13);
+  color: #fbf7f0;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
@@ -1516,23 +1520,43 @@ figcaption {
   content: "";
   position: absolute;
   inset: 0;
-  background: #161b22;
+  background: #05080d;
   opacity: var(--shade, 0.08);
-  transition: opacity var(--roll, 1s) var(--ease);
+  transition: opacity var(--roll, 1.5s) var(--ease);
   pointer-events: none;
+}
+
+/* a short warm rule above each name */
+.game__face::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  right: 12%;
+  width: 18%;
+  height: 2px;
+  border-radius: 2px;
+  background: #e39a7b;
+  opacity: 0.85;
 }
 
 .game__face svg {
   flex: none;
-  width: 2em;
-  height: 2em;
-  color: var(--accent);
+  width: 1.9em;
+  height: 1.9em;
+  padding: 0.38em;
+  border-radius: 50%;
+  background: rgba(227, 154, 123, 0.16);
+  color: #f0b096;
+  box-sizing: content-box;
 }
 
 .game__face span {
   font-family: var(--font-serif);
+  font-size: 1.04em;
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.12;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
 }
 
 .game__face--0 { transform: translateZ(calc(var(--s) / 2)); }
@@ -1555,7 +1579,7 @@ figcaption {
 
 @media (min-width: 52em) {
   .focus-game {
-    --s: clamp(4.75rem, 7.4vw, 6.75rem);
+    --s: clamp(5rem, 7.9vw, 7.25rem);
     grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
     align-items: center;
     gap: 2rem;
