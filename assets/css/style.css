@@ -1566,15 +1566,30 @@ figcaption {
 .game__face--4 { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
 .game__face--5 { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
 
-.game__credit {
+/* a small credit line at the top right of the home page */
+.hero__credit-row {
+  position: relative;
+  height: 0;
+}
+
+.hero__credit {
   position: absolute;
-  top: calc(100% + var(--s) * 0.16);
+  top: calc(-1 * clamp(1.25rem, 2.5vw, 2rem));
   right: 0;
-  font-size: calc(var(--s) * 0.085);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
   color: var(--ink-3);
-  opacity: 0.85;
+}
+
+@media (max-width: 51.25em) {
+  .hero__credit {
+    position: static;
+    margin-bottom: 0.75rem;
+  }
+
+  .hero__credit-row {
+    height: auto;
+  }
 }
 
 @media (min-width: 52em) {
