@@ -16,9 +16,30 @@
 
   /* ---- Fade sections in as they scroll into view -------------------------- */
 
+  // Long lists on the inner pages (CV entries, publications, project
+  // screenshots, contact links) fade in item by item, unless a block around
+  // them already fades in as a whole.
+  $$('main .entry, main .work, main .pub, main .shot, main .contact-link').forEach((item) => {
+    if (item.closest('.reveal')) return;
+    item.classList.add('reveal');
+    if (!item.style.getPropertyValue('--d')) {
+      const index = Array.from(item.parentElement.children).indexOf(item);
+      item.style.setProperty('--d', `${(index % 4) * 70}ms`);
+    }
+  });
+
   const revealItems = $$('.reveal');
   const showAll = () => revealItems.forEach((item) => item.classList.add('is-in'));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Inner-page titles: the label, intro text and buttons rise in one after
+  // another as the page opens (the heading itself slides up word by word).
+  if (!reducedMotion) {
+    $$('.page-hero .wrap > :not(div):not(h1), .page-hero .wrap > div > :not(h1)').forEach((item, i) => {
+      item.classList.add('intro');
+      item.style.setProperty('--i', String(i));
+    });
+  }
 
   if ('IntersectionObserver' in window && !reducedMotion) {
     const observer = new IntersectionObserver(
@@ -37,6 +58,62 @@
     showAll();
   }
   window.addEventListener('beforeprint', showAll);
+
+  /* ---- Headings that slide up word by word, like the rotating roles -------
+     Each word is wrapped in a clipped box and slides up into place when the
+     heading scrolls into view. The text itself is unchanged for screen readers. */
+
+  const splitTargets = $$('.display, .page-hero h1, .cv__header h1, main h2:not(.visually-hidden)');
+  if (splitTargets.length && 'IntersectionObserver' in window && !reducedMotion) {
+    const split = (heading) => {
+      let index = 0;
+      const wrapWords = (node) => {
+        Array.from(node.childNodes).forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            const parts = child.textContent.split(/(\s+)/);
+            const fragment = document.createDocumentFragment();
+            parts.forEach((part) => {
+              if (!part) return;
+              if (/^\s+$/.test(part)) {
+                fragment.appendChild(document.createTextNode(part));
+                return;
+              }
+              const outer = document.createElement('span');
+              outer.className = 'w';
+              const inner = document.createElement('span');
+              inner.className = 'w__i';
+              inner.style.setProperty('--i', String(index++));
+              inner.textContent = part;
+              outer.appendChild(inner);
+              fragment.appendChild(outer);
+            });
+            child.replaceWith(fragment);
+          } else if (child.nodeType === Node.ELEMENT_NODE && !(child instanceof SVGElement) && child.getAttribute('aria-hidden') !== 'true') {
+            wrapWords(child);
+          }
+        });
+      };
+      wrapWords(heading);
+      heading.classList.add('wsplit');
+    };
+
+    const headingObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-wsplit-in');
+            headingObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: '0px 0px -8% 0px', threshold: 0 }
+    );
+    splitTargets.forEach((heading) => {
+      split(heading);
+      headingObserver.observe(heading);
+    });
+    window.addEventListener('beforeprint', () => splitTargets.forEach((heading) => heading.classList.add('is-wsplit-in')));
+  }
 
   /* ---- Header: hairline once the page is scrolled ------------------------- */
 
@@ -269,6 +346,79 @@
     });
   });
 
+  /* ---- Numbers that count up when they come into view (<span data-count="10">10</span>) ---- */
+
+  const counters = $$('[data-count]');
+  if (counters.length && 'IntersectionObserver' in window && !reducedMotion) {
+    const run = (node) => {
+      const target = Number(node.dataset.count);
+      const start = performance.now();
+      const duration = 1400;
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        node.textContent = String(Math.round(target * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    const countObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            run(entry.target);
+            countObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.6 }
+    );
+    counters.forEach((node) => {
+      node.textContent = '0';
+      countObserver.observe(node);
+    });
+    // a printed page should show the real figures
+    window.addEventListener('beforeprint', () => counters.forEach((node) => (node.textContent = node.dataset.count)));
+  }
+
+  /* ---- Reading progress in the header, and a back-to-top button ----------- */
+
+  if (header) {
+    const bar = document.createElement('div');
+    bar.className = 'scroll-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    header.appendChild(bar);
+
+    const toTop = document.createElement('button');
+    toTop.type = 'button';
+    toTop.className = 'to-top';
+    toTop.setAttribute('aria-label', 'Back to top');
+    toTop.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
+    toTop.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      const target = $('#top') || document.body;
+      if (target.focus) target.focus({ preventScroll: true });
+    });
+    document.body.appendChild(toTop);
+
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+      bar.style.setProperty('--progress', progress.toFixed(4));
+      toTop.classList.toggle('is-visible', window.scrollY > window.innerHeight * 0.9);
+    };
+    update();
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+  }
+
   /* ---- Small helpers ------------------------------------------------------ */
 
   // "Copy" buttons: <button data-copy="text to copy">
@@ -297,6 +447,165 @@
   $$('[data-year]').forEach((node) => {
     node.textContent = String(new Date().getFullYear());
   });
+
+  /* ---- Home: focus areas on a cube tumbling across a payoff matrix --------
+     The cube rolls one square at a time in a random direction. Each face shows
+     a focus area; whenever a face is underneath, it takes an area that is not
+     on the cube yet, so all eight come round. The large label beside the board
+     names the area on the face turned most towards the reader. */
+
+  const game = $('.game');
+  if (game && 'DOMMatrix' in window) {
+    const board = $('.game__board', game);
+    const mover = $('.game__mover', game);
+    const hop = $('.game__hop', game);
+    const shadow = $('.game__shadow', game);
+    const cube = $('.game__cube', game);
+    const faces = $$('.game__face', game);
+    const areas = $$('.focus-game__list li').map((li) => li.innerHTML);
+    const areaNames = $$('.focus-game__list li').map((li) => li.textContent.trim());
+    const nameBox = $('.focus-game__name');
+    const numEl = $('.focus-game__num');
+    const pips = $$('.focus-game__pips li');
+
+    const ROLL = 1000; // ms per roll; keep in step with --roll in the CSS
+    const PAUSE = 1500; // ms the cube rests between rolls
+    game.style.setProperty('--roll', `${ROLL}ms`);
+
+    // Outward direction of each face before any roll (x right, y towards the
+    // reader, z up off the board), in the order of .game__face--0 … --5.
+    const NORMALS = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 1, 0]];
+    const light = [-0.35, 0.7, 0.8];
+    const lightLength = Math.hypot(...light);
+    const LIGHT = light.map((v) => v / lightLength);
+
+    // Where the reader looks from, in board coordinates (undo the board's tilt).
+    const tilt = new DOMMatrix(getComputedStyle(board).transform).inverse();
+    const viewPoint = tilt.transformPoint(new DOMPoint(0, 0, 1, 0));
+    const VIEW = [viewPoint.x, viewPoint.y, viewPoint.z];
+
+    const faceArea = faces.map((_, i) => i); // the HTML starts the faces on areas 1–6
+    let orient = new DOMMatrix();
+    let col = 1;
+    let row = 2;
+    let lastMove = null;
+    let shownArea = -1;
+
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const normalOf = (i) => {
+      const p = orient.transformPoint(new DOMPoint(...NORMALS[i], 0));
+      return [p.x, p.y, p.z];
+    };
+    // Every roll is a quarter turn, so the matrix entries are always 0 or ±1:
+    // rounding them keeps floating-point error from building up.
+    const snap = (m) => DOMMatrix.fromFloat64Array(Float64Array.from(m.toFloat64Array(), Math.round));
+    const cubeTransform = () => `translateZ(calc(var(--s) / 2)) matrix3d(${orient.toFloat64Array().join(',')})`;
+
+    const shade = () => {
+      faces.forEach((face, i) => {
+        const lit = Math.max(0, dot(normalOf(i), LIGHT));
+        face.style.setProperty('--shade', ((1 - lit) * 0.2).toFixed(3));
+      });
+    };
+
+    const pick = (score) => {
+      let best = 0;
+      faces.forEach((_, i) => { if (score(i) > score(best)) best = i; });
+      return best;
+    };
+
+    const caption = (animate) => {
+      const area = faceArea[pick((i) => dot(normalOf(i), VIEW))];
+      if (area === shownArea) return;
+      shownArea = area;
+      numEl.textContent = `${String(area + 1).padStart(2, '0')} / ${String(areas.length).padStart(2, '0')}`;
+      pips.forEach((pip, i) => pip.classList.toggle('is-on', i === area));
+      const old = nameBox.firstElementChild;
+      const next = document.createElement('span');
+      next.textContent = areaNames[area];
+      if (!animate || !old || !old.animate) {
+        nameBox.replaceChildren(next);
+        return;
+      }
+      old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }],
+        { duration: 280, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' }).onfinish = () => {
+        nameBox.replaceChildren(next);
+        next.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      };
+    };
+
+    // The face now on the board takes an area that is not showing anywhere on the cube.
+    const swapUnderside = () => {
+      const under = pick((i) => -normalOf(i)[2]);
+      const free = areas.map((_, a) => a).filter((a) => !faceArea.includes(a));
+      if (!free.length) return;
+      const area = free[Math.floor(Math.random() * free.length)];
+      faceArea[under] = area;
+      faces[under].innerHTML = areas[area];
+    };
+
+    // [step across, step down, rotation axis, angle]: rolling right turns the
+    // cube about y, rolling towards the reader turns it about x.
+    const MOVES = [[1, 0, [0, 1, 0], 90], [-1, 0, [0, 1, 0], -90], [0, 1, [1, 0, 0], -90], [0, -1, [1, 0, 0], 90]];
+
+    const roll = () => {
+      const options = MOVES.filter(([dx, dy]) => {
+        const c = col + dx;
+        const r = row + dy;
+        const back = lastMove && dx === -lastMove[0] && dy === -lastMove[1];
+        return c >= 0 && c <= 3 && r >= 0 && r <= 3 && !back;
+      });
+      const move = options[Math.floor(Math.random() * options.length)];
+      const [dx, dy, axis, angle] = move;
+      lastMove = move;
+      col += dx;
+      row += dy;
+      orient = snap(new DOMMatrix().rotateAxisAngle(...axis, angle).multiply(orient));
+
+      mover.style.setProperty('--col', col);
+      mover.style.setProperty('--row', row);
+      cube.style.transform = cubeTransform();
+      // the centre of a rolling cube rises as it tips over its edge
+      const lift = cube.offsetWidth * 0.21;
+      hop.animate([{ transform: 'none' }, { transform: `translateZ(${lift}px)` }, { transform: 'none' }],
+        { duration: ROLL, easing: 'ease-in-out' });
+      shadow.animate([{ opacity: 1, transform: 'translateZ(1px)' }, { opacity: 0.55, transform: 'translateZ(1px) scale(0.86)' }, { opacity: 1, transform: 'translateZ(1px)' }],
+        { duration: ROLL, easing: 'ease-in-out' });
+      shade();
+      window.setTimeout(() => {
+        swapUnderside();
+        caption(true);
+      }, ROLL);
+    };
+
+    cube.style.transform = cubeTransform();
+    shade();
+    caption(false);
+
+    if (!reducedMotion) {
+      let timer = 0;
+      let onScreen = false;
+      const loop = () => {
+        roll();
+        timer = window.setTimeout(loop, ROLL + PAUSE);
+      };
+      const update = () => {
+        window.clearTimeout(timer);
+        if (onScreen && !document.hidden) timer = window.setTimeout(loop, 700);
+      };
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          onScreen = entries[0].isIntersecting;
+          update();
+        }).observe(game);
+      } else {
+        onScreen = true;
+        update();
+      }
+      document.addEventListener('visibilitychange', update);
+    }
+  }
 
   // Tells the inline script in <head> that this file ran to the end (see the safety net there).
   // It is set last on purpose: if anything above throws, the safety net still restores the plain
